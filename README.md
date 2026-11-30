@@ -19,18 +19,19 @@ I built this for myself and my family to replace our Google Sheets expense log. 
 ## Features
 
 - **Record in one sentence**: `昨天跟朋友吃拉麵 1200 日圓` ("Ramen with friends yesterday, 1200 yen") → the LLM extracts the date, item, amount and currency, and pre-fills the category and payment method from the user's own history. A confirmation screen lets the user edit any field; nothing is saved until they confirm.
-- **Query in one sentence**: `上個月外食花多少` ("How much did I spend eating out last month?"), `今年花最多的三個分類` ("My top three categories this year"), `這個月比上個月多花多少` ("How much more did I spend this month than last month?"), `在日本花了多少` ("How much did I spend in Japan?") → returns a summary, ranking, comparison or itemized list.
+- **Query in one sentence**: `上個月外食花多少` ("How much did I spend eating out last month?"), `今年花最多的三個分類` ("My top three categories this year"), `這個月比上個月多花多少` ("How much more did I spend this month than last month?"), `在日本花了多少` ("How much did I spend in Japan?") → returns a summary, ranking or comparison; for itemized records it adds a "View details on the web" card that opens the dashboard details page.
 - **Edit in one sentence**: `剛剛那筆改成 150` ("Change that last one to 150"), `刪掉昨天的咖啡` ("Delete yesterday's coffee") → shows the record before and after, and saves only after confirmation.
 - **Automated reports**: a monthly report on the 5th of each month and an annual report each January (text + matplotlib charts), one for each person and one for the family total.
 - **Web dashboard**: a LINE LIFF page for any month or year, with charts drawn in Chart.js.
-- **Details page**: every transaction in one place, filterable by period, income or expense, and category. Totals use the same rules as the reports. Tapping a category in a monthly or annual report opens its details directly, and the list loads the next page automatically on scroll.
+- **Details page**: every transaction in one place, filterable by period, income or expense, and category, plus item keyword, payment method and currency. Totals use the same rules as the reports. Tap a record to edit or delete it. Tapping a category in a monthly or annual report opens its details directly, and the list loads the next page automatically on scroll.
+- **Wish list**: users report bugs or request features from the dashboard. Everyone can see each other's wishes and their progress (but not who posted them); the admin sets the status, replies, and can notify the poster via LINE.
 - **Multi-currency and travel mode**: `旅遊 巴黎` ("Travel Paris") switches the time zone and default currency in one step. Each person's reports are calculated in their own home currency; other currencies are listed separately with an exchange-rate reference value.
 - **Admin-approved sign-up**: new users need admin approval after adding the bot as a friend; access can be suspended and restored.
 
 ## Design Highlights
 
 **The LLM only *understands*; it never *executes***
-The LLM only outputs a structured query plan (period, category, scope, currency). Code validates the plan before querying the database; the LLM never writes SQL. Query scope (the user only, or their family members) is decided by the backend from the user's identity, never taken from the LLM's output. Every write requires the user to confirm, and on confirmation the record is re-read to check its owner and deletion status again.
+The LLM only outputs a structured query plan (period, category, scope, currency). Code validates the plan before querying the database; the LLM never writes SQL. Query scope (the user only, or their family members) is decided by the backend from the user's identity, never taken from the LLM's output. Every record or edit made in LINE requires the user to confirm, and on confirmation the record is re-read to check its owner and deletion status again. On the details page, edits are saved only when the user taps Save, deletions need a second confirmation, and every write is limited to the user's own, non-deleted records.
 
 **All amounts are calculated in code**
 Category rules (income, investment, fixed, variable) live in one place and are shared by the pushed reports, the dashboard and natural-language queries. The reply to the `本月` ("This month") command and to the question "How much did I spend this month?" come from the same code, and tests ensure the two are identical.
@@ -40,12 +41,15 @@ Each person's reports are calculated in their own home currency. For closed peri
 
 **Security and privacy**
 - Every dashboard API call verifies the LIFF access token and checks that the token was issued for this service's channel.
-- Cron routes are protected by a secret, compared in constant time.
+- Row Level Security is enabled on every Supabase table.
+- Cron routes are protected by a secret that is accepted only in a header and compared in constant time.
+- One-sentence input has a length limit, and LLM usage is rate-limited per user (per 10 minutes and per 24 hours) so the quota can't be exhausted.
+- The dashboard sends security headers (for example, it can't be embedded in an iframe), and the external Chart.js script is loaded with SRI.
 - Report images are stored in a private bucket and pushed using signed URLs.
 - Deletion is soft deletion; keys live only in environment variables.
 
 **Testability**
-Parsing, dates and time zones, currencies, aggregation, report text and permission scope are all pure functions that don't depend on LINE or the database. Flow tests use fake database, LINE and LLM clients. 25 test files with more than 1,200 checks run automatically on every push via GitHub Actions.
+Parsing, dates and time zones, currencies, aggregation, report text and permission scope are all pure functions that don't depend on LINE or the database. Flow tests use fake database, LINE and LLM clients. 30 test files with more than 1,400 checks run automatically on every push via GitHub Actions.
 
 ## Architecture
 
@@ -60,12 +64,14 @@ LINE Messaging API ──▶ Flask webhook (Render, gunicorn)
                          Supabase (Postgres) + exchange-rate API (open.er-api.com)
 ```
 
+The webhook only dispatches events; recording, editing, queries, accounts and admin features each live in their own module under `handlers/`.
+
 **Tech stack**: Python 3.13, Flask, gunicorn, LINE Messaging API / LIFF, Supabase (Postgres, Storage), Gemini / Claude API, matplotlib, Chart.js, GitHub Actions, Render
 
 ## Roadmap
 
 - **Trip reports**: define a trip by date range and currency to see how much the whole trip cost and which categories it went to; works for domestic trips too.
-- **Details page v2**: CSV export, editing and deleting records directly on the web page, and more filters (payment method, currency, item keywords).
+- **CSV export from the details page**: export the records matching the current filters through a time-limited download link opened in an external browser (downloads in LINE's in-app browser are unreliable).
 - **Year-over-year comparison in annual reports**: once a full year of data exists, compare each category with the same period last year.
 
 ## Source Code
