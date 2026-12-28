@@ -22,6 +22,7 @@ I built this for myself and my family to replace our Google Sheets expense log. 
 - **Query in one sentence**: `上個月外食花多少` ("How much did I spend eating out last month?"), `今年花最多的三個分類` ("My top three categories this year"), `這個月比上個月多花多少` ("How much more did I spend this month than last month?"), `在日本花了多少` ("How much did I spend in Japan?") → returns a summary, ranking or comparison; for itemized records it adds a "View details on the web" card that opens the dashboard details page.
 - **Edit in one sentence**: `剛剛那筆改成 150` ("Change that last one to 150"), `刪掉昨天的咖啡` ("Delete yesterday's coffee") → shows the record before and after, and saves only after confirmation.
 - **Automated reports**: a monthly report on the 5th of each month and an annual report each January (text + matplotlib charts), one for each person and one for the family total.
+- **Year-over-year comparison** (from the 2027 annual report): income, expenses and each variable-expense category are compared with last year. A year still in progress is compared only up to the same date last year, and if last year's records start mid-year, both years count only the months that have data.
 - **Web dashboard**: a LINE LIFF page for any month or year, with charts drawn in Chart.js.
 - **Details page**: every transaction in one place, filterable by period, income or expense, and category, plus item keyword, payment method and currency. Totals use the same rules as the reports. Tap a record to edit or delete it. Tapping a category in a monthly or annual report opens its details directly, and the list loads the next page automatically on scroll.
 - **Wish list**: users report bugs or request features from the dashboard. Everyone can see each other's wishes and their progress (but not who posted them); the admin sets the status, replies, and can notify the poster via LINE.
@@ -49,7 +50,7 @@ Each person's reports are calculated in their own home currency. For closed peri
 - Deletion is soft deletion; keys live only in environment variables.
 
 **Testability**
-Parsing, dates and time zones, currencies, aggregation, report text and permission scope are all pure functions that don't depend on LINE or the database. Flow tests use fake database, LINE and LLM clients. 30 test files with more than 1,400 checks run automatically on every push via GitHub Actions.
+Parsing, dates and time zones, currencies, aggregation, report text and permission scope are all pure functions that don't depend on LINE or the database. Flow tests use fake database, LINE and LLM clients. 35 test files with more than 1,400 checks run automatically on every push via GitHub Actions.
 
 ## Architecture
 
@@ -72,7 +73,6 @@ The webhook only dispatches events; recording, editing, queries, accounts and ad
 
 - **Trip reports**: define a trip by date range and currency to see how much the whole trip cost and which categories it went to; works for domestic trips too.
 - **CSV export from the details page**: export the records matching the current filters through a time-limited download link opened in an external browser (downloads in LINE's in-app browser are unreliable).
-- **Year-over-year comparison in annual reports**: once a full year of data exists, compare each category with the same period last year.
 
 ## Source Code
 
